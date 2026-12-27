@@ -1,0 +1,52 @@
+# Ambientes virtuais
+.venv/
+venv/
+ENV/
+env/
+
+# Pyenv (remova a linha abaixo caso queira fixar a versão no repositório)
+.python-version
+
+# Cache e artefatos Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Streamlit (NUNCA subir credenciais ou chaves de API)
+.streamlit/secrets.toml
+
+# Variáveis de ambiente
+.env
+.env.*
+
+# Arquivos temporários do Excel (gerados quando a planilha está aberta)
+~$*.xlsx
+~$*.xls
+
+# IDEs e Editores
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Sistema Operacional
+.DS_Store
+Thumbs.db
+Desktop.ini
