@@ -25,6 +25,14 @@ def injetar_css() -> None:
             padding-bottom: 3rem;
         }
 
+        /* Garante que o bloco do enunciado interativo nunca seja sobreposto pelas alternativas */
+        div[data-testid="stIFrame"],
+        div[data-testid="stElementContainer"]:has(iframe) {
+            height: auto !important;
+            overflow: visible !important;
+            margin-bottom: 0.65rem !important;
+        }
+
         /* Cabeçalho de progresso e metadados */
         .top-progress {
             display: flex;
@@ -305,6 +313,18 @@ def injetar_css() -> None:
             font-weight: 700;
             color: #1E3A5F;
         }
+
+        /* Ajustes finos para telas de celular */
+        @media (max-width: 640px) {
+            .block-container {
+                padding-left: 0.9rem !important;
+                padding-right: 0.9rem !important;
+            }
+            div[class*="st-key-alt_btn_"] button {
+                padding: 0.75rem 0.85rem !important;
+                gap: 0.75rem !important;
+            }
+        }
         </style>
         """,
         unsafe_allow_html=True,
@@ -336,17 +356,18 @@ def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
     texto_html = _tokenizar_enunciado_html(enunciado)
     storage_key = json.dumps(f"pen_{chave_marcacao}")
 
-    # Altura estimada de fallback (ajustada automaticamente via ResizeObserver)
+    # Altura estimada de fallback mais segura para telas estreitas (ajustada dinamicamente via JS)
     linhas_est = sum(
-        max(1, math.ceil(len(ln) / 55)) for ln in enunciado.splitlines() or [""]
+        max(1, math.ceil(len(ln) / 38)) for ln in enunciado.splitlines() or [""]
     )
-    altura_fallback = max(130, 65 + linhas_est * 30)
+    altura_fallback = max(150, 80 + linhas_est * 32)
 
     componente_html = f"""
     <!DOCTYPE html>
     <html>
     <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <style>
         * {{ box-sizing: border-box; }}
         html, body {{
@@ -358,7 +379,7 @@ def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
             overflow-x: hidden;
         }}
         #root {{
-            padding: 2px 0 10px 0;
+            padding: 2px 0 18px 0;
         }}
         .pen-bar {{
             display: flex;
@@ -406,6 +427,7 @@ def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
             line-height: 1.65;
             color: #F9FAFB;
             word-wrap: break-word;
+            overflow-wrap: break-word;
         }}
         .q-text.marking {{
             user-select: none;
@@ -428,6 +450,19 @@ def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
             text-decoration-thickness: 2px;
             color: #9CA3AF;
             opacity: 0.65;
+        }}
+        @media (max-width: 520px) {{
+            .pen-hint {{
+                display: none;
+            }}
+            .pen-btn {{
+                padding: 5px 9px;
+                font-size: 0.8rem;
+            }}
+            .q-text {{
+                font-size: 1.02rem;
+                line-height: 1.6;
+            }}
         }}
     </style>
     </head>
@@ -553,8 +588,15 @@ def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
         function ajustarAltura() {{
             try {{
                 if (window.frameElement) {{
-                    const h = document.getElementById("root").offsetHeight;
-                    window.frameElement.style.height = (h + 6) + "px";
+                    const root = document.getElementById("root");
+                    const h = Math.ceil(root.getBoundingClientRect().height) + 12;
+                    window.frameElement.style.height = h + "px";
+                    window.frameElement.style.minHeight = h + "px";
+                    const parent = window.frameElement.parentElement;
+                    if (parent) {{
+                        parent.style.height = "auto";
+                        parent.style.minHeight = h + "px";
+                    }}
                 }}
             }} catch (e) {{}}
         }}
@@ -563,6 +605,11 @@ def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
         updateButtons();
         ajustarAltura();
         new ResizeObserver(ajustarAltura).observe(document.getElementById("root"));
+        window.addEventListener("resize", ajustarAltura);
+        if (document.fonts && document.fonts.ready) {{
+            document.fonts.ready.then(ajustarAltura);
+        }}
+        setTimeout(ajustarAltura, 150);
     </script>
     </body>
     </html>
