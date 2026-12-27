@@ -26,6 +26,7 @@ def inicializar_estado() -> None:
         "questoes": [],
         "indice": 0,
         "respostas": {},  # {indice: letra_escolhida}
+        "riscadas": {},  # {indice: set(letras_riscadas)}
         "mostrar_explicacao": False,
         "embaralhar": False,
     }
@@ -44,6 +45,7 @@ def iniciar_sessao(assunto: str, lista_questoes: list[dict], embaralhar: bool) -
     st.session_state.questoes = questoes
     st.session_state.indice = 0
     st.session_state.respostas = {}
+    st.session_state.riscadas = {}
     st.session_state.mostrar_explicacao = False
 
 
@@ -56,6 +58,15 @@ def responder_questao(letra: str) -> None:
     idx = st.session_state.indice
     if idx not in st.session_state.respostas:
         st.session_state.respostas[idx] = letra
+
+
+def alternar_riscada(letra: str) -> None:
+    idx = st.session_state.indice
+    riscadas = st.session_state.riscadas.setdefault(idx, set())
+    if letra in riscadas:
+        riscadas.remove(letra)
+    else:
+        riscadas.add(letra)
 
 
 def proxima_questao() -> None:
@@ -117,6 +128,7 @@ def tela_quiz() -> None:
     idx = st.session_state.indice
     questao = questoes[idx]
     respostas = st.session_state.respostas
+    riscadas_atual = st.session_state.riscadas.get(idx, set())
 
     acertos = sum(
         1 for i, resp in respostas.items() if resp == questoes[i]["correta"]
@@ -141,14 +153,24 @@ def tela_quiz() -> None:
     # Alternativas
     if not ja_respondeu:
         for letra, texto in questao["alternativas"].items():
-            st.button(
-                texto,
-                key=f"alt_btn_{letra}",
-                use_container_width=True,
-                on_click=responder_questao,
-                args=(letra,),
-            )
-
+            esta_riscada = letra in riscadas_atual
+            col_tesoura, col_alt = st.columns([1, 11], vertical_alignment="center")
+            with col_tesoura:
+                st.button(
+                    "✂",
+                    key=f"cut_btn_{letra}_ativa" if esta_riscada else f"cut_btn_{letra}",
+                    help="Desriscar alternativa" if esta_riscada else "Riscar alternativa",
+                    on_click=alternar_riscada,
+                    args=(letra,),
+                )
+            with col_alt:
+                st.button(
+                    texto,
+                    key=f"alt_btn_{letra}_riscada" if esta_riscada else f"alt_btn_{letra}",
+                    use_container_width=True,
+                    on_click=responder_questao,
+                    args=(letra,),
+                )
     else:
         render_alternativas_respondidas(
             alternativas=questao["alternativas"],

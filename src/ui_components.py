@@ -87,7 +87,49 @@ def injetar_css() -> None:
             color: #FFFFFF;
         }
 
-        /* Botões das alternativas (antes de responder) — idênticos aos cards respondidos */
+        /* Mantém tesoura + alternativa lado a lado no desktop e no celular */
+        div[data-testid="stHorizontalBlock"]:has(div[class*="st-key-cut_btn_"]) {
+            flex-wrap: nowrap !important;
+            align-items: center !important;
+            gap: 0.55rem !important;
+        }
+        div[data-testid="stHorizontalBlock"]:has(div[class*="st-key-cut_btn_"]) > div:first-child {
+            flex: 0 0 44px !important;
+            width: 44px !important;
+            min-width: 44px !important;
+        }
+        div[data-testid="stHorizontalBlock"]:has(div[class*="st-key-cut_btn_"]) > div:last-child {
+            flex: 1 1 0% !important;
+            min-width: 0 !important;
+        }
+
+        /* Botão de tesoura */
+        div[class*="st-key-cut_btn_"] button {
+            width: 42px !important;
+            height: 42px !important;
+            min-height: 42px !important;
+            padding: 0 !important;
+            border-radius: 10px !important;
+            background-color: #16191D !important;
+            border: 1px solid #2A2F36 !important;
+            color: #9CA3AF !important;
+            font-size: 1.05rem !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        div[class*="st-key-cut_btn_"] button:hover {
+            border-color: #EF4444 !important;
+            color: #F87171 !important;
+            background-color: rgba(239, 68, 68, 0.12) !important;
+        }
+        div[class*="st-key-cut_btn_"][class*="_ativa"] button {
+            border-color: #EF4444 !important;
+            background-color: rgba(239, 68, 68, 0.22) !important;
+            color: #FCA5A5 !important;
+        }
+
+        /* Botões das alternativas (antes de responder) — quebra de linha completa */
         div[class*="st-key-alt_btn_"] button {
             display: flex !important;
             align-items: center !important;
@@ -96,15 +138,33 @@ def injetar_css() -> None:
             text-align: left !important;
             padding: 0.85rem 1rem !important;
             min-height: 60px !important;
+            height: auto !important;
             width: 100% !important;
+            white-space: normal !important;
         }
-        div[class*="st-key-alt_btn_"] button div[data-testid="stMarkdownContainer"],
+        div[class*="st-key-alt_btn_"] button > div,
+        div[class*="st-key-alt_btn_"] button div[data-testid="stMarkdownContainer"] {
+            flex: 1 1 0% !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+            display: block !important;
+            text-align: left !important;
+            margin: 0 !important;
+            white-space: normal !important;
+            overflow: visible !important;
+        }
         div[class*="st-key-alt_btn_"] button p {
+            width: 100% !important;
             text-align: left !important;
             margin: 0 !important;
             line-height: 1.45 !important;
             font-size: 0.98rem !important;
             color: #F3F4F6 !important;
+            white-space: normal !important;
+            overflow-wrap: break-word !important;
+            word-break: normal !important;
+            overflow: visible !important;
+            text-overflow: unset !important;
         }
         div[class*="st-key-alt_btn_"] button::before {
             flex-shrink: 0;
@@ -125,11 +185,23 @@ def injetar_css() -> None:
             color: #FFFFFF;
         }
 
-        .st-key-alt_btn_A button::before { content: "A"; }
-        .st-key-alt_btn_B button::before { content: "B"; }
-        .st-key-alt_btn_C button::before { content: "C"; }
-        .st-key-alt_btn_D button::before { content: "D"; }
-        .st-key-alt_btn_E button::before { content: "E"; }
+        div[class*="st-key-alt_btn_A"] button::before { content: "A"; }
+        div[class*="st-key-alt_btn_B"] button::before { content: "B"; }
+        div[class*="st-key-alt_btn_C"] button::before { content: "C"; }
+        div[class*="st-key-alt_btn_D"] button::before { content: "D"; }
+        div[class*="st-key-alt_btn_E"] button::before { content: "E"; }
+
+        /* Estilo da alternativa riscada */
+        div[class*="st-key-alt_btn_"][class*="_riscada"] button {
+            opacity: 0.45 !important;
+            background-color: #111317 !important;
+            border-style: dashed !important;
+            border-color: #374151 !important;
+        }
+        div[class*="st-key-alt_btn_"][class*="_riscada"] button p {
+            text-decoration: line-through !important;
+            color: #9CA3AF !important;
+        }
 
         /* Botão primário ("Próxima questão" / Iniciar) */
         div[data-testid="stButton"] button[kind="primary"] {
