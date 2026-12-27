@@ -9,10 +9,19 @@ def injetar_css() -> None:
     st.markdown(
         """
         <style>
+        /* Remove a barra superior do Streamlit (Deploy, menu e linha decorativa) */
+        header[data-testid="stHeader"],
+        div[data-testid="stToolbar"],
+        div[data-testid="stDecoration"],
+        #MainMenu {
+            display: none !important;
+            height: 0 !important;
+        }
+
         /* Layout responsivo centrado para desktop e mobile */
         .block-container {
             max-width: 720px;
-            padding-top: 1.2rem;
+            padding-top: 1.5rem !important;
             padding-bottom: 3rem;
         }
 
