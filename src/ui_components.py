@@ -25,16 +25,18 @@ def injetar_css() -> None:
             padding-bottom: 3rem;
         }
 
-        /* Container do enunciado interativo sem espaço extra sobrando */
-        div[data-testid="stIFrame"],
+        /* Remove espaços extras ao redor do iframe do enunciado */
         div[data-testid="stElementContainer"]:has(iframe) {
-            height: auto !important;
-            overflow: visible !important;
+            margin-top: -0.45rem !important;
             margin-bottom: 0 !important;
         }
+        iframe[data-testid="stIFrame"],
         div[data-testid="stIFrame"] iframe {
-            display: block;
+            display: block !important;
             margin: 0 !important;
+            padding: 0 !important;
+            vertical-align: top !important;
+            border: none !important;
         }
 
         /* Cabeçalho de progresso e metadados */
@@ -43,7 +45,7 @@ def injetar_css() -> None:
             justify-content: space-between;
             align-items: center;
             padding-bottom: 0.6rem;
-            margin-bottom: 0.9rem;
+            margin-bottom: 0.85rem;
             border-bottom: 1px solid #262A30;
             font-size: 0.95rem;
             color: #C9D1D9;
@@ -70,11 +72,11 @@ def injetar_css() -> None:
         .subject-tag {
             font-size: 0.88rem;
             color: #9CA3AF;
-            margin-bottom: 0.7rem;
+            margin-bottom: 0.55rem;
         }
         .meta-box {
-            margin-bottom: 1.1rem;
-            line-height: 1.55;
+            margin-bottom: 0.5rem;
+            line-height: 1.5;
             font-size: 0.96rem;
         }
         .meta-label {
@@ -88,7 +90,8 @@ def injetar_css() -> None:
             font-size: 1.08rem;
             line-height: 1.6;
             color: #F9FAFB;
-            margin-bottom: 1.25rem;
+            margin-top: 0.35rem;
+            margin-bottom: 1.1rem;
             white-space: pre-line;
         }
 
@@ -355,42 +358,15 @@ def _tokenizar_enunciado_html(enunciado: str) -> str:
     return "<br>".join(linhas_html)
 
 
-def _estimar_altura_iframe(enunciado: str, chars_por_linha: int, altura_linha: int) -> int:
-    linhas = enunciado.splitlines() or [""]
-    total_linhas = sum(max(1, math.ceil(len(ln) / chars_por_linha)) for ln in linhas)
-    return 52 + total_linhas * altura_linha
-
-
 def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
     """Renderiza o enunciado com barra de caneta (Grifar / Riscar / Limpar)."""
     texto_html = _tokenizar_enunciado_html(enunciado)
     storage_key = json.dumps(f"pen_{chave_marcacao}")
 
-    # Alturas responsivas proporcionais ao tamanho real da tela (fallback se o iframe for sandboxed)
-    h_desktop = _estimar_altura_iframe(enunciado, chars_por_linha=68, altura_linha=28)
-    h_tablet = _estimar_altura_iframe(enunciado, chars_por_linha=46, altura_linha=28)
-    h_mobile = _estimar_altura_iframe(enunciado, chars_por_linha=34, altura_linha=27)
-
-    st.markdown(
-        f"""
-        <style>
-        div[data-testid="stIFrame"] iframe {{
-            height: {h_desktop}px;
-        }}
-        @media (max-width: 640px) {{
-            div[data-testid="stIFrame"] iframe {{
-                height: {h_tablet}px;
-            }}
-        }}
-        @media (max-width: 460px) {{
-            div[data-testid="stIFrame"] iframe {{
-                height: {h_mobile}px;
-            }}
-        }}
-        </style>
-        """,
-        unsafe_allow_html=True,
+    linhas_est = sum(
+        max(1, math.ceil(len(ln) / 52)) for ln in (enunciado.splitlines() or [""])
     )
+    altura_inicial = max(90, 52 + linhas_est * 28)
 
     componente_html = f"""
     <!DOCTYPE html>
@@ -409,7 +385,7 @@ def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
             overflow-x: hidden;
         }}
         #root {{
-            padding: 2px 0 6px 0;
+            padding: 0 0 8px 0;
         }}
         .pen-bar {{
             display: flex;
@@ -621,9 +597,9 @@ def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
                     const root = document.getElementById("root");
                     const h = Math.ceil(root.getBoundingClientRect().height) + 4;
                     window.frameElement.style.setProperty("height", h + "px", "important");
-                    const parent = window.frameElement.parentElement;
-                    if (parent) {{
-                        parent.style.height = "auto";
+                    const container = window.frameElement.closest('[data-testid="stElementContainer"]');
+                    if (container) {{
+                        container.style.setProperty("height", h + "px", "important");
                     }}
                 }}
             }} catch (e) {{}}
@@ -642,7 +618,7 @@ def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
     </body>
     </html>
     """
-    st.iframe(componente_html, height=h_desktop)
+    st.iframe(componente_html, height=altura_inicial)
 
 
 def render_cabecalho_questao(
@@ -655,6 +631,15 @@ def render_cabecalho_questao(
     interativo: bool = False,
     chave_marcacao: str = "",
 ) -> None:
+    bloco_banca = ""
+    if questao.get("banca"):
+        bloco_banca = (
+            f'<div class="meta-box">'
+            f'<span class="meta-label">Banca:</span> '
+            f'<span class="meta-value">{html.escape(questao["banca"])}</span>'
+            f'</div>'
+        )
+
     st.markdown(
         f"""
         <div class="top-progress">
@@ -665,18 +650,10 @@ def render_cabecalho_questao(
             </div>
         </div>
         <div class="subject-tag">Matéria: <strong>{html.escape(assunto)}</strong></div>
+        {bloco_banca}
         """,
         unsafe_allow_html=True,
     )
-
-    if questao.get("banca"):
-        st.markdown(
-            f'<div class="meta-box">'
-            f'<span class="meta-label">Banca:</span> '
-            f'<span class="meta-value">{html.escape(questao["banca"])}</span>'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
 
     if interativo:
         render_enunciado_interativo(questao["enunciado"], chave_marcacao)
