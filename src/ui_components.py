@@ -1,6 +1,9 @@
 import html
+import json
+import math
 import re
 import streamlit as st
+
 
 
 def injetar_css() -> None:
@@ -300,8 +303,273 @@ def injetar_css() -> None:
     )
 
 
+def _tokenizar_enunciado_html(enunciado: str) -> str:
+    """Quebra o enunciado em spans de palavras e espaços para grifar/riscar."""
+    linhas_html = []
+    idx = 0
+    for linha in enunciado.splitlines():
+        partes = []
+        for token in re.split(r"(\s+)", linha):
+            if not token:
+                continue
+            if token.isspace():
+                partes.append(f'<span class="sp">{token}</span>')
+            else:
+                partes.append(
+                    f'<span class="w" data-i="{idx}">{html.escape(token)}</span>'
+                )
+                idx += 1
+        linhas_html.append("".join(partes))
+    return "<br>".join(linhas_html)
+
+
+def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
+    """Renderiza o enunciado com barra de caneta (Grifar / Riscar / Limpar)."""
+    texto_html = _tokenizar_enunciado_html(enunciado)
+    storage_key = json.dumps(f"pen_{chave_marcacao}")
+
+    # Altura estimada de fallback (ajustada automaticamente via ResizeObserver)
+    linhas_est = sum(max(1, math.ceil(len(ln) / 55)) for ln in enunciado.splitlines() or [""])
+    altura_fallback = max(130, 65 + linhas_est * 30)
+
+    componente_html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta charset="utf-8" />
+    <style>
+        * {{ box-sizing: border-box; }}
+        html, body {{
+            margin: 0;
+            padding: 0;
+            background-color: #0A0C0F;
+            color: #F9FAFB;
+            font-family: "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            overflow-x: hidden;
+        }}
+        #root {{
+            padding: 2px 0 10px 0;
+        }}
+        .pen-bar {{
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }}
+        .pen-btn {{
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #16191D;
+            color: #D1D5DB;
+            border: 1px solid #2A2F36;
+            border-radius: 8px;
+            padding: 5px 11px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            user-select: none;
+        }}
+        .pen-btn:hover {{
+            border-color: #4B5563;
+            color: #FFFFFF;
+        }}
+        .pen-btn.active-hl {{
+            background: rgba(250, 204, 21, 0.22);
+            border-color: #FACC15;
+            color: #FEF08A;
+        }}
+        .pen-btn.active-st {{
+            background: rgba(239, 68, 68, 0.22);
+            border-color: #EF4444;
+            color: #FCA5A5;
+        }}
+        .pen-hint {{
+            font-size: 0.78rem;
+            color: #6B7280;
+            margin-left: auto;
+        }}
+        .q-text {{
+            font-size: 1.08rem;
+            line-height: 1.65;
+            color: #F9FAFB;
+            word-wrap: break-word;
+        }}
+        .q-text.marking {{
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            cursor: crosshair;
+        }}
+        .w, .sp {{
+            border-radius: 3px;
+            padding: 1px 0;
+            transition: background-color 0.1s ease, color 0.1s ease;
+        }}
+        .w.hl, .sp.hl {{
+            background-color: #FDE047;
+            color: #111827;
+        }}
+        .w.st, .sp.st {{
+            text-decoration: line-through;
+            text-decoration-color: #EF4444;
+            text-decoration-thickness: 2px;
+            color: #9CA3AF;
+            opacity: 0.65;
+        }}
+    </style>
+    </head>
+    <body>
+    <div id="root">
+        <div class="pen-bar">
+            <button type="button" id="btn-hl" class="pen-btn" title="Grifar palavras ou frases">🖍️ Grifar</button>
+            <button type="button" id="btn-st" class="pen-btn" title="Riscar palavras ou frases"><s>S</s> Riscar</button>
+            <button type="button" id="btn-clear" class="pen-btn" title="Limpar marcações">↺ Limpar</button>
+            <span id="hint" class="pen-hint">Ative uma caneta e toque ou arraste no texto</span>
+        </div>
+        <div id="q-text" class="q-text">{texto_html}</div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = {storage_key};
+        const qText = document.getElementById("q-text");
+        const btnHl = document.getElementById("btn-hl");
+        const btnSt = document.getElementById("btn-st");
+        const btnClear = document.getElementById("btn-clear");
+        const hint = document.getElementById("hint");
+
+        let mode = null; // 'hl' | 'st' | null
+        let marks = {{}};
+        let isDragging = false;
+        let dragAction = null; // 'hl' | 'st' | null
+
+        try {{
+            const saved = sessionStorage.getItem(STORAGE_KEY);
+            if (saved) marks = JSON.parse(saved);
+        }} catch (e) {{}}
+
+        function saveMarks() {{
+            try {{
+                sessionStorage.setItem(STORAGE_KEY, JSON.stringify(marks));
+            }} catch (e) {{}}
+        }}
+
+        function renderMarks() {{
+            const words = qText.querySelectorAll(".w");
+            words.forEach((el) => {{
+                const i = el.dataset.i;
+                el.classList.toggle("hl", marks[i] === "hl");
+                el.classList.toggle("st", marks[i] === "st");
+            }});
+
+            const spaces = qText.querySelectorAll(".sp");
+            spaces.forEach((sp) => {{
+                const prev = sp.previousElementSibling;
+                const next = sp.nextElementSibling;
+                const prevM = prev && prev.dataset ? marks[prev.dataset.i] : null;
+                const nextM = next && next.dataset ? marks[next.dataset.i] : null;
+                sp.classList.toggle("hl", prevM === "hl" && nextM === "hl");
+                sp.classList.toggle("st", prevM === "st" && nextM === "st");
+            }});
+        }}
+
+        function updateButtons() {{
+            btnHl.classList.toggle("active-hl", mode === "hl");
+            btnSt.classList.toggle("active-st", mode === "st");
+            qText.classList.toggle("marking", mode !== null);
+            if (mode === "hl") {{
+                hint.textContent = "Grifando: toque ou arraste nas palavras";
+            }} else if (mode === "st") {{
+                hint.textContent = "Riscando: toque ou arraste nas palavras";
+            }} else {{
+                hint.textContent = "Ative uma caneta e toque ou arraste no texto";
+            }}
+        }}
+
+        btnHl.addEventListener("click", () => {{
+            mode = mode === "hl" ? null : "hl";
+            updateButtons();
+        }});
+
+        btnSt.addEventListener("click", () => {{
+            mode = mode === "st" ? null : "st";
+            updateButtons();
+        }});
+
+        btnClear.addEventListener("click", () => {{
+            marks = {{}};
+            saveMarks();
+            renderMarks();
+        }});
+
+        function applyToWord(el) {{
+            if (!el || !el.classList.contains("w")) return;
+            const i = el.dataset.i;
+            if (dragAction === null) {{
+                delete marks[i];
+            }} else {{
+                marks[i] = dragAction;
+            }}
+            renderMarks();
+        }}
+
+        qText.addEventListener("pointerdown", (e) => {{
+            if (!mode) return;
+            const target = document.elementFromPoint(e.clientX, e.clientY);
+            if (!target || !target.classList.contains("w")) return;
+            e.preventDefault();
+            isDragging = true;
+            const i = target.dataset.i;
+            dragAction = marks[i] === mode ? null : mode;
+            applyToWord(target);
+        }});
+
+        window.addEventListener("pointermove", (e) => {{
+            if (!isDragging || !mode) return;
+            const target = document.elementFromPoint(e.clientX, e.clientY);
+            applyToWord(target);
+        }});
+
+        function endDrag() {{
+            if (!isDragging) return;
+            isDragging = false;
+            saveMarks();
+        }}
+        window.addEventListener("pointerup", endDrag);
+        window.addEventListener("pointercancel", endDrag);
+
+        function ajustarAltura() {{
+            try {{
+                if (window.frameElement) {{
+                    const h = document.getElementById("root").offsetHeight;
+                    window.frameElement.style.height = (h + 6) + "px";
+                }}
+            }} catch (e) {{}}
+        }}
+
+        renderMarks();
+        updateButtons();
+        ajustarAltura();
+        new ResizeObserver(ajustarAltura).observe(document.getElementById("root"));
+    </script>
+    </body>
+    </html>
+    """
+    st.iframe(componente_html, height=altura_fallback)
+
+
+
 def render_cabecalho_questao(
-    assunto: str, questao: dict, indice: int, total: int, acertos: int, erros: int
+    assunto: str,
+    questao: dict,
+    indice: int,
+    total: int,
+    acertos: int,
+    erros: int,
+    interativo: bool = False,
+    chave_marcacao: str = "",
 ) -> None:
     st.markdown(
         f"""
@@ -335,10 +603,14 @@ def render_cabecalho_questao(
     st.markdown(
         f'<div class="meta-box">{"".join(linhas_meta)}</div>', unsafe_allow_html=True
     )
-    st.markdown(
-        f'<div class="question-text">{html.escape(questao["enunciado"])}</div>',
-        unsafe_allow_html=True,
-    )
+
+    if interativo:
+        render_enunciado_interativo(questao["enunciado"], chave_marcacao)
+    else:
+        st.markdown(
+            f'<div class="question-text">{html.escape(questao["enunciado"])}</div>',
+            unsafe_allow_html=True,
+        )
 
 
 def render_alternativas_respondidas(

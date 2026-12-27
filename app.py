@@ -22,6 +22,7 @@ injetar_css()
 def inicializar_estado() -> None:
     defaults = {
         "tela": "home",
+        "sessao_id": 0,
         "assunto_atual": None,
         "questoes": [],
         "indice": 0,
@@ -40,6 +41,7 @@ def iniciar_sessao(assunto: str, lista_questoes: list[dict], embaralhar: bool) -
     if embaralhar:
         random.shuffle(questoes)
 
+    st.session_state.sessao_id += 1
     st.session_state.tela = "quiz"
     st.session_state.assunto_atual = assunto
     st.session_state.questoes = questoes
@@ -129,6 +131,7 @@ def tela_quiz() -> None:
     questao = questoes[idx]
     respostas = st.session_state.respostas
     riscadas_atual = st.session_state.riscadas.get(idx, set())
+    ja_respondeu = idx in respostas
 
     acertos = sum(
         1 for i, resp in respostas.items() if resp == questoes[i]["correta"]
@@ -146,9 +149,9 @@ def tela_quiz() -> None:
         total=len(questoes),
         acertos=acertos,
         erros=erros,
+        interativo=not ja_respondeu,
+        chave_marcacao=f"s{st.session_state.sessao_id}_q{idx}",
     )
-
-    ja_respondeu = idx in respostas
 
     # Alternativas
     if not ja_respondeu:
