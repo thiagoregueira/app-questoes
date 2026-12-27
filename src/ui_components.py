@@ -69,16 +69,14 @@ def injetar_css() -> None:
             white-space: pre-line;
         }
 
-        /* Estilização dos botões de alternativa (antes de responder) */
+        /* Botões secundários gerais (Voltar, Ver explicação, Home) */
         div[data-testid="stButton"] button[kind="secondary"] {
             background-color: #16191D;
             color: #F3F4F6;
             border: 1px solid #2A2F36;
             border-radius: 12px;
-            padding: 0.85rem 1rem;
-            text-align: left;
-            justify-content: flex-start;
-            min-height: 54px;
+            padding: 0.75rem 1rem;
+            min-height: 48px;
             line-height: 1.45;
             font-size: 0.98rem;
             transition: border-color 0.15s ease, background-color 0.15s ease;
@@ -88,6 +86,50 @@ def injetar_css() -> None:
             background-color: #1D2228;
             color: #FFFFFF;
         }
+
+        /* Botões das alternativas (antes de responder) — idênticos aos cards respondidos */
+        div[class*="st-key-alt_btn_"] button {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: flex-start !important;
+            gap: 0.9rem !important;
+            text-align: left !important;
+            padding: 0.85rem 1rem !important;
+            min-height: 60px !important;
+            width: 100% !important;
+        }
+        div[class*="st-key-alt_btn_"] button div[data-testid="stMarkdownContainer"],
+        div[class*="st-key-alt_btn_"] button p {
+            text-align: left !important;
+            margin: 0 !important;
+            line-height: 1.45 !important;
+            font-size: 0.98rem !important;
+            color: #F3F4F6 !important;
+        }
+        div[class*="st-key-alt_btn_"] button::before {
+            flex-shrink: 0;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 2px solid #9CA3AF;
+            color: #F3F4F6;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.95rem;
+            transition: border-color 0.15s ease, color 0.15s ease;
+        }
+        div[class*="st-key-alt_btn_"] button:hover::before {
+            border-color: #8FC1E3;
+            color: #FFFFFF;
+        }
+
+        .st-key-alt_btn_A button::before { content: "A"; }
+        .st-key-alt_btn_B button::before { content: "B"; }
+        .st-key-alt_btn_C button::before { content: "C"; }
+        .st-key-alt_btn_D button::before { content: "D"; }
+        .st-key-alt_btn_E button::before { content: "E"; }
 
         /* Botão primário ("Próxima questão" / Iniciar) */
         div[data-testid="stButton"] button[kind="primary"] {
@@ -218,7 +260,9 @@ def render_cabecalho_questao(
             f'<span class="meta-value">{html.escape(questao["concurso"])}</span></div>'
         )
 
-    st.markdown(f'<div class="meta-box">{"".join(linhas_meta)}</div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="meta-box">{"".join(linhas_meta)}</div>', unsafe_allow_html=True
+    )
     st.markdown(
         f'<div class="question-text">{html.escape(questao["enunciado"])}</div>',
         unsafe_allow_html=True,
@@ -258,7 +302,6 @@ def render_explicacao(explicacao: str, correta: str) -> None:
 
     for ln in linhas:
         seguro = html.escape(ln)
-        # Destaca prefixos como "Correta: C.", "B: Incorreta.", "Base no material:"
         seguro = re.sub(
             r"^(Correta:\s*[A-E][^.]*\.|[A-E]:\s*(?:Incorreta|Errado|Correta)\.?|Base no material:)",
             r"<strong>\1</strong>",
@@ -266,7 +309,11 @@ def render_explicacao(explicacao: str, correta: str) -> None:
         )
         paragrafos_html.append(f"<p>{seguro}</p>")
 
-    conteudo = "".join(paragrafos_html) if paragrafos_html else "<p>Sem comentário cadastrado.</p>"
+    conteudo = (
+        "".join(paragrafos_html)
+        if paragrafos_html
+        else "<p>Sem comentário cadastrado.</p>"
+    )
 
     st.markdown(
         f"""
