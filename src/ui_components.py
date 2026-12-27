@@ -25,12 +25,16 @@ def injetar_css() -> None:
             padding-bottom: 3rem;
         }
 
-        /* Garante que o bloco do enunciado interativo nunca seja sobreposto pelas alternativas */
+        /* Container do enunciado interativo sem espaço extra sobrando */
         div[data-testid="stIFrame"],
         div[data-testid="stElementContainer"]:has(iframe) {
             height: auto !important;
             overflow: visible !important;
-            margin-bottom: 0.65rem !important;
+            margin-bottom: 0 !important;
+        }
+        div[data-testid="stIFrame"] iframe {
+            display: block;
+            margin: 0 !important;
         }
 
         /* Cabeçalho de progresso e metadados */
@@ -351,16 +355,42 @@ def _tokenizar_enunciado_html(enunciado: str) -> str:
     return "<br>".join(linhas_html)
 
 
+def _estimar_altura_iframe(enunciado: str, chars_por_linha: int, altura_linha: int) -> int:
+    linhas = enunciado.splitlines() or [""]
+    total_linhas = sum(max(1, math.ceil(len(ln) / chars_por_linha)) for ln in linhas)
+    return 52 + total_linhas * altura_linha
+
+
 def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
     """Renderiza o enunciado com barra de caneta (Grifar / Riscar / Limpar)."""
     texto_html = _tokenizar_enunciado_html(enunciado)
     storage_key = json.dumps(f"pen_{chave_marcacao}")
 
-    # Altura estimada de fallback mais segura para telas estreitas (ajustada dinamicamente via JS)
-    linhas_est = sum(
-        max(1, math.ceil(len(ln) / 38)) for ln in enunciado.splitlines() or [""]
+    # Alturas responsivas proporcionais ao tamanho real da tela (fallback se o iframe for sandboxed)
+    h_desktop = _estimar_altura_iframe(enunciado, chars_por_linha=68, altura_linha=28)
+    h_tablet = _estimar_altura_iframe(enunciado, chars_por_linha=46, altura_linha=28)
+    h_mobile = _estimar_altura_iframe(enunciado, chars_por_linha=34, altura_linha=27)
+
+    st.markdown(
+        f"""
+        <style>
+        div[data-testid="stIFrame"] iframe {{
+            height: {h_desktop}px;
+        }}
+        @media (max-width: 640px) {{
+            div[data-testid="stIFrame"] iframe {{
+                height: {h_tablet}px;
+            }}
+        }}
+        @media (max-width: 460px) {{
+            div[data-testid="stIFrame"] iframe {{
+                height: {h_mobile}px;
+            }}
+        }}
+        </style>
+        """,
+        unsafe_allow_html=True,
     )
-    altura_fallback = max(150, 80 + linhas_est * 32)
 
     componente_html = f"""
     <!DOCTYPE html>
@@ -379,14 +409,14 @@ def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
             overflow-x: hidden;
         }}
         #root {{
-            padding: 2px 0 18px 0;
+            padding: 2px 0 6px 0;
         }}
         .pen-bar {{
             display: flex;
             align-items: center;
             flex-wrap: wrap;
             gap: 8px;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
         }}
         .pen-btn {{
             display: inline-flex;
@@ -424,7 +454,7 @@ def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
         }}
         .q-text {{
             font-size: 1.08rem;
-            line-height: 1.65;
+            line-height: 1.6;
             color: #F9FAFB;
             word-wrap: break-word;
             overflow-wrap: break-word;
@@ -461,7 +491,7 @@ def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
             }}
             .q-text {{
                 font-size: 1.02rem;
-                line-height: 1.6;
+                line-height: 1.55;
             }}
         }}
     </style>
@@ -589,13 +619,11 @@ def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
             try {{
                 if (window.frameElement) {{
                     const root = document.getElementById("root");
-                    const h = Math.ceil(root.getBoundingClientRect().height) + 12;
-                    window.frameElement.style.height = h + "px";
-                    window.frameElement.style.minHeight = h + "px";
+                    const h = Math.ceil(root.getBoundingClientRect().height) + 4;
+                    window.frameElement.style.setProperty("height", h + "px", "important");
                     const parent = window.frameElement.parentElement;
                     if (parent) {{
                         parent.style.height = "auto";
-                        parent.style.minHeight = h + "px";
                     }}
                 }}
             }} catch (e) {{}}
@@ -614,7 +642,7 @@ def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
     </body>
     </html>
     """
-    st.iframe(componente_html, height=altura_fallback)
+    st.iframe(componente_html, height=h_desktop)
 
 
 def render_cabecalho_questao(
