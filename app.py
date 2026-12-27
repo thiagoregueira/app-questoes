@@ -142,12 +142,13 @@ def tela_quiz() -> None:
     if not ja_respondeu:
         for letra, texto in questao["alternativas"].items():
             st.button(
-                f"({letra})  {texto}",
-                key=f"q{idx}_alt_{letra}",
+                texto,
+                key=f"alt_btn_{letra}",
                 use_container_width=True,
                 on_click=responder_questao,
                 args=(letra,),
             )
+
     else:
         render_alternativas_respondidas(
             alternativas=questao["alternativas"],
