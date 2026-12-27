@@ -15,23 +15,18 @@ def _formatar_nome_assunto(nome_arquivo: str) -> str:
     return nome or Path(nome_arquivo).stem
 
 
-def _parse_banca(raw_banca: str) -> dict:
-    """Separa 'BANCA — ANO — CONCURSO (p. X)' em campos estruturados."""
-    texto = str(raw_banca).strip()
-    texto_limpo = re.sub(
-        r"\s*\(p\.?\s*[\d\-–]+\)\s*$", "", texto, flags=re.IGNORECASE
+def _limpar_banca(valor) -> str:
+    """Mantém o texto completo da banca em uma linha, removendo apenas '(p. X)' no final."""
+    if pd.isna(valor):
+        return ""
+    texto = re.sub(r"\s+", " ", str(valor)).strip()
+    texto = re.sub(
+        r"\s*\(p{1,2}(?:ág)?\.?\s*[\d\s\-–,/]+\)\s*$",
+        "",
+        texto,
+        flags=re.IGNORECASE,
     ).strip()
-    partes = [p.strip() for p in re.split(r"\s*[—–]\s*", texto_limpo) if p.strip()]
-
-    info = {"banca": texto_limpo, "ano": "", "concurso": ""}
-    if len(partes) >= 2:
-        info["banca"] = partes[0]
-        if re.fullmatch(r"\d{4}", partes[1]):
-            info["ano"] = partes[1]
-            info["concurso"] = " — ".join(partes[2:])
-        else:
-            info["concurso"] = " — ".join(partes[1:])
-    return info
+    return texto
 
 
 def _parse_correta(valor) -> str:
@@ -74,13 +69,10 @@ def carregar_questoes(caminho_arquivo: str) -> list[dict]:
         if not alternativas or correta not in alternativas:
             continue
 
-        meta_banca = _parse_banca(row.get("BANCA", ""))
         questoes.append(
             {
                 "id": idx + 1,
-                "banca": meta_banca["banca"],
-                "ano": meta_banca["ano"],
-                "concurso": meta_banca["concurso"],
+                "banca": _limpar_banca(row.get("BANCA", "")),
                 "enunciado": _limpar_enunciado(row.get("QUESTAO", "")),
                 "alternativas": alternativas,
                 "correta": correta,

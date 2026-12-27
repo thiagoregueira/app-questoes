@@ -5,7 +5,6 @@ import re
 import streamlit as st
 
 
-
 def injetar_css() -> None:
     st.markdown(
         """
@@ -329,7 +328,9 @@ def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
     storage_key = json.dumps(f"pen_{chave_marcacao}")
 
     # Altura estimada de fallback (ajustada automaticamente via ResizeObserver)
-    linhas_est = sum(max(1, math.ceil(len(ln) / 55)) for ln in enunciado.splitlines() or [""])
+    linhas_est = sum(
+        max(1, math.ceil(len(ln) / 55)) for ln in enunciado.splitlines() or [""]
+    )
     altura_fallback = max(130, 65 + linhas_est * 30)
 
     componente_html = f"""
@@ -560,7 +561,6 @@ def render_enunciado_interativo(enunciado: str, chave_marcacao: str) -> None:
     st.iframe(componente_html, height=altura_fallback)
 
 
-
 def render_cabecalho_questao(
     assunto: str,
     questao: dict,
@@ -585,24 +585,14 @@ def render_cabecalho_questao(
         unsafe_allow_html=True,
     )
 
-    linhas_meta = [
-        f'<div><span class="meta-label">Banca:</span> '
-        f'<span class="meta-value">{html.escape(questao["banca"])}</span></div>'
-    ]
-    if questao["ano"]:
-        linhas_meta.append(
-            f'<div><span class="meta-label">Ano:</span> '
-            f'<span class="meta-value">{html.escape(questao["ano"])}</span></div>'
+    if questao.get("banca"):
+        st.markdown(
+            f'<div class="meta-box">'
+            f'<span class="meta-label">Banca:</span> '
+            f'<span class="meta-value">{html.escape(questao["banca"])}</span>'
+            f'</div>',
+            unsafe_allow_html=True,
         )
-    if questao["concurso"]:
-        linhas_meta.append(
-            f'<div><span class="meta-label">Concurso:</span> '
-            f'<span class="meta-value">{html.escape(questao["concurso"])}</span></div>'
-        )
-
-    st.markdown(
-        f'<div class="meta-box">{"".join(linhas_meta)}</div>', unsafe_allow_html=True
-    )
 
     if interativo:
         render_enunciado_interativo(questao["enunciado"], chave_marcacao)
