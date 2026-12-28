@@ -691,16 +691,23 @@ def render_alternativas_respondidas(
 
 
 def render_explicacao(explicacao: str, correta: str) -> None:
-    """Formata a explicação em parágrafos limpos e destaca itens (A:, B:, Base no material:)."""
+    """Formata a explicação em parágrafos limpos e destaca rótulos em negrito."""
     linhas = [ln.strip() for ln in explicacao.splitlines() if ln.strip()]
     paragrafos_html = []
+
+    padrao_destaque = (
+        r"^(Correta[^:\n]*:\s*[A-E](?:\s*\([^)]+\))?\.?"
+        r"|[A-E][:\)]\s*(?:Incorreta|Errado|Correta|Certo)\.?"
+        r"|Base no material:)"
+    )
 
     for ln in linhas:
         seguro = html.escape(ln)
         seguro = re.sub(
-            r"^(Correta:\s*[A-E][^.]*\.|[A-E]:\s*(?:Incorreta|Errado|Correta)\.?|Base no material:)",
+            padrao_destaque,
             r"<strong>\1</strong>",
             seguro,
+            flags=re.IGNORECASE,
         )
         paragrafos_html.append(f"<p>{seguro}</p>")
 
@@ -720,3 +727,4 @@ def render_explicacao(explicacao: str, correta: str) -> None:
         """,
         unsafe_allow_html=True,
     )
+
