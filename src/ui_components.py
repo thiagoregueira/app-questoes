@@ -696,7 +696,8 @@ def render_explicacao(explicacao: str, correta: str) -> None:
     paragrafos_html = []
 
     padrao_destaque = (
-        r"^(Correta[^:\n]*:\s*[A-E](?:\s*\([^)]+\))?\.?"
+        r"^(Alternativa\s+[A-E](?:\s*[-–—]\s*(?:Certo|Errado))?(?:\s*\([^)]+\))?\s*[:.]?"
+        r"|Correta[^:\n]*:\s*[A-E](?:\s*\([^)]+\))?\.?"
         r"|[A-E][:\)]\s*(?:Incorreta|Errado|Correta|Certo)\.?"
         r"|Base no material:)"
     )
@@ -727,4 +728,5 @@ def render_explicacao(explicacao: str, correta: str) -> None:
         """,
         unsafe_allow_html=True,
     )
+
 

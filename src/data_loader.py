@@ -6,6 +6,24 @@ import streamlit as st
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 LETRAS = ["A", "B", "C", "D", "E"]
 
+# Categorias fixas exibidas na tela inicial (mesmo quando ainda estiverem vazias)
+CATEGORIAS_PADRAO = [
+    "Leis Extravagantes",
+    "Código Penal",
+]
+
+# Normaliza nomes de pasta sem acento ou com underline
+MAPA_CATEGORIAS = {
+    "leis extravagantes": "Leis Extravagantes",
+    "leis_extravagantes": "Leis Extravagantes",
+    "leis-extravagantes": "Leis Extravagantes",
+    "codigo penal": "Código Penal",
+    "codigo_penal": "Código Penal",
+    "codigo-penal": "Código Penal",
+    "código penal": "Código Penal",
+    "código_penal": "Código Penal",
+}
+
 
 def _formatar_nome_assunto(nome_arquivo: str) -> str:
     """Transforma 'Questoes_Lei_de_Drogas.xlsx' em 'Lei de Drogas'."""
@@ -13,6 +31,14 @@ def _formatar_nome_assunto(nome_arquivo: str) -> str:
     nome = re.sub(r"^questoes[_\-\s]*", "", nome, flags=re.IGNORECASE)
     nome = nome.replace("_", " ").replace("-", " ").strip()
     return nome or Path(nome_arquivo).stem
+
+
+def _formatar_nome_categoria(nome_pasta: str) -> str:
+    """Normaliza o nome da subpasta para exibição no menu suspenso."""
+    chave = nome_pasta.strip().lower()
+    if chave in MAPA_CATEGORIAS:
+        return MAPA_CATEGORIAS[chave]
+    return nome_pasta.replace("_", " ").replace("-", " ").strip()
 
 
 def _limpar_banca(valor) -> str:
@@ -29,10 +55,26 @@ def _limpar_banca(valor) -> str:
     return texto
 
 
-def _parse_correta(valor) -> str:
-    """Extrai a letra correta de valores como 'A', 'A — CERTO', 'B - ERRADO'."""
-    match = re.match(r"^\s*([A-E])\b", str(valor).strip().upper())
-    return match.group(1) if match else ""
+def _parse_correta(valor, alternativas: dict[str, str]) -> str:
+    """Extrai a letra correta ('A', 'B — ERRADO', 'Alternativa D') ou faz match pelo texto ('Certo', 'Errado')."""
+    if pd.isna(valor):
+        return ""
+    texto = str(valor).strip()
+    if not texto:
+        return ""
+
+    # 1) Tenta extrair letra explícita no início
+    match = re.match(r"^(?:ALTERNATIVA\s+)?([A-E])\b", texto.upper())
+    if match and match.group(1) in alternativas:
+        return match.group(1)
+
+    # 2) Fallback: compara com o texto das alternativas (ex.: "Certo", "Errado")
+    texto_norm = re.sub(r"\s+", " ", texto).casefold()
+    for letra, alt_texto in alternativas.items():
+        if re.sub(r"\s+", " ", alt_texto).casefold() == texto_norm:
+            return letra
+
+    return ""
 
 
 def _limpar_enunciado(texto: str) -> str:
@@ -41,12 +83,34 @@ def _limpar_enunciado(texto: str) -> str:
 
 
 @st.cache_data(show_spinner=False)
-def listar_assuntos() -> dict[str, Path]:
-    """Retorna um dicionário {Nome do Assunto: Caminho do Excel}."""
+def listar_categorias() -> dict[str, dict[str, Path]]:
+    """Retorna {Categoria: {Nome do Assunto: Caminho do Excel}}."""
+    categorias: dict[str, dict[str, Path]] = {cat: {} for cat in CATEGORIAS_PADRAO}
+
     if not DATA_DIR.exists():
-        return {}
-    arquivos = sorted(DATA_DIR.glob("*.xlsx"))
-    return {_formatar_nome_assunto(arq.name): arq for arq in arquivos}
+        return categorias
+
+    # Lê subpastas dentro de data/
+    for subpasta in sorted(DATA_DIR.iterdir()):
+        if not subpasta.is_dir() or subpasta.name.startswith("."):
+            continue
+        nome_cat = _formatar_nome_categoria(subpasta.name)
+        categorias.setdefault(nome_cat, {})
+        for arq in sorted(subpasta.glob("*.xlsx")):
+            if arq.name.startswith("~$"):
+                continue
+            categorias[nome_cat][_formatar_nome_assunto(arq.name)] = arq
+
+    # Fallback: se houver algum .xlsx solto na raiz de data/, agrupa em "Outros Assuntos"
+    arquivos_raiz = [
+        arq for arq in sorted(DATA_DIR.glob("*.xlsx")) if not arq.name.startswith("~$")
+    ]
+    if arquivos_raiz:
+        categorias["Outros Assuntos"] = {
+            _formatar_nome_assunto(arq.name): arq for arq in arquivos_raiz
+        }
+
+    return categorias
 
 
 @st.cache_data(show_spinner=False)
@@ -65,7 +129,7 @@ def carregar_questoes(caminho_arquivo: str) -> list[dict]:
                 if texto_alt:
                     alternativas[letra] = texto_alt
 
-        correta = _parse_correta(row.get("ALTERNATIVA CORRETA", ""))
+        correta = _parse_correta(row.get("ALTERNATIVA CORRETA", ""), alternativas)
         if not alternativas or correta not in alternativas:
             continue
 

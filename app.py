@@ -1,7 +1,7 @@
 import random
 import streamlit as st
 
-from src.data_loader import carregar_questoes, listar_assuntos
+from src.data_loader import carregar_questoes, listar_categorias
 from src.ui_components import (
     injetar_css,
     render_alternativas_respondidas,
@@ -85,16 +85,9 @@ def alternar_explicacao() -> None:
 
 def tela_home() -> None:
     st.title("🎯 Caderno de Questões")
-    st.caption("Escolha um assunto abaixo para iniciar o treino.")
+    st.caption("Escolha uma matéria abaixo para abrir os assuntos.")
 
-    assuntos = listar_assuntos()
-    if not assuntos:
-        st.warning(
-            "Nenhuma planilha `.xlsx` encontrada na pasta `data/`. "
-            "Adicione seus arquivos Excel em `data/` e recarregue a página."
-        )
-        return
-
+    categorias = listar_categorias()
     embaralhar = st.toggle(
         "Embaralhar ordem das questões",
         value=st.session_state.embaralhar,
@@ -103,18 +96,61 @@ def tela_home() -> None:
     st.divider()
 
     todas_questoes = []
-    for nome_assunto, caminho in assuntos.items():
-        questoes = carregar_questoes(str(caminho))
-        todas_questoes.extend(questoes)
-        if st.button(
-            f"📘  {nome_assunto}  ({len(questoes)} questões)",
-            key=f"assunto_{nome_assunto}",
-            use_container_width=True,
-        ):
-            iniciar_sessao(nome_assunto, questoes, embaralhar)
-            st.rerun()
+    total_assuntos = 0
 
-    if len(assuntos) > 1 and todas_questoes:
+    for nome_categoria, assuntos in categorias.items():
+        questoes_por_assunto = {
+            nome_assunto: carregar_questoes(str(caminho))
+            for nome_assunto, caminho in assuntos.items()
+        }
+        questoes_categoria = [
+            q for lista in questoes_por_assunto.values() for q in lista
+        ]
+        todas_questoes.extend(questoes_categoria)
+        total_assuntos += len(questoes_por_assunto)
+
+        qtd_assuntos = len(questoes_por_assunto)
+        qtd_questoes = len(questoes_categoria)
+
+        if qtd_assuntos > 0:
+            rotulo_assunto = "assunto" if qtd_assuntos == 1 else "assuntos"
+            titulo_menu = (
+                f"📂  {nome_categoria}  —  {qtd_assuntos} {rotulo_assunto} "
+                f"({qtd_questoes} questões)"
+            )
+        else:
+            titulo_menu = f"📂  {nome_categoria}  —  Em breve"
+
+        with st.expander(titulo_menu, expanded=False):
+            if not questoes_por_assunto:
+                st.caption(
+                    f"Nenhum assunto cadastrado em {nome_categoria} ainda. "
+                    "Adicione planilhas `.xlsx` na subpasta correspondente dentro de `data/`."
+                )
+            else:
+                for nome_assunto, questoes in questoes_por_assunto.items():
+                    if st.button(
+                        f"📘  {nome_assunto}  ({len(questoes)} questões)",
+                        key=f"assunto_{nome_categoria}_{nome_assunto}",
+                        use_container_width=True,
+                    ):
+                        iniciar_sessao(nome_assunto, questoes, embaralhar)
+                        st.rerun()
+
+                if qtd_assuntos > 1 and questoes_categoria:
+                    if st.button(
+                        f"🔀  Simulado — {nome_categoria} ({qtd_questoes} questões)",
+                        key=f"simulado_{nome_categoria}",
+                        use_container_width=True,
+                    ):
+                        iniciar_sessao(
+                            f"{nome_categoria} (Simulado)",
+                            questoes_categoria,
+                            embaralhar=True,
+                        )
+                        st.rerun()
+
+    if total_assuntos > 1 and todas_questoes:
         st.write("")
         if st.button(
             f"🔀  Simulado Geral — Todos os Assuntos ({len(todas_questoes)} questões)",
